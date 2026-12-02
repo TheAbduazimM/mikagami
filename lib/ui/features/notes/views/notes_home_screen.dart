@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/services/update_service.dart';
 import '../../../../domain/models/note.dart';
 import '../../../../domain/models/note_folder.dart';
 import '../../../../domain/models/sync_status.dart';
+import '../../../core/update_dialog.dart';
 import '../view_models/notes_view_model.dart';
 import 'folders_sidebar.dart';
 import 'note_editor_pane.dart';
@@ -32,10 +34,12 @@ class NotesHomeScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.onOpenAuthScreen,
+    this.enableAutoUpdateCheck = true,
   });
 
   final NotesViewModel viewModel;
   final VoidCallback onOpenAuthScreen;
+  final bool enableAutoUpdateCheck;
 
   @override
   State<NotesHomeScreen> createState() => _NotesHomeScreenState();
@@ -44,7 +48,32 @@ class NotesHomeScreen extends StatefulWidget {
 class _NotesHomeScreenState extends State<NotesHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final FocusNode _searchFocusNode = FocusNode();
+  final UpdateService _updateService = UpdateService();
   bool _mobileShowingEditor = false;
+  bool _updateChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enableAutoUpdateCheck) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_checkForUpdatesSilently());
+      });
+    }
+  }
+
+  Future<void> _checkForUpdatesSilently() async {
+    if (_updateChecked) return;
+    _updateChecked = true;
+    final update = await _updateService.checkForUpdate();
+    if (update != null && mounted) {
+      await showAppUpdateDialog(
+        context,
+        info: update,
+        updateService: _updateService,
+      );
+    }
+  }
 
   @override
   void dispose() {

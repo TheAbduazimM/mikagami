@@ -1,6 +1,9 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../config/app_version.dart';
+import '../../../../data/services/update_service.dart';
+import '../../../core/update_dialog.dart';
 import '../view_models/notes_view_model.dart';
 
 /// Профиль аккаунта и состояние синхронизации (без служебных деталей сервера).
@@ -21,8 +24,10 @@ class SyncSettingsSheet extends StatefulWidget {
 class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
   late final TextEditingController _displayNameController;
   final TextEditingController _newPasswordController = TextEditingController();
+  final UpdateService _updateService = UpdateService();
 
   bool _isBusy = false;
+  bool _isCheckingUpdate = false;
   String? _message;
   bool _isError = false;
 
@@ -109,6 +114,38 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
       }
     } finally {
       if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _checkForUpdatesManually() async {
+    setState(() {
+      _isCheckingUpdate = true;
+      _message = null;
+    });
+    try {
+      final update = await _updateService.checkForUpdate(rethrowOnError: true);
+      if (!mounted) return;
+      if (update != null) {
+        await showAppUpdateDialog(
+          context,
+          info: update,
+          updateService: _updateService,
+        );
+      } else {
+        setState(() {
+          _isError = false;
+          _message = 'Установлена последняя версия Mikagami v${AppVersion.current}.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isError = true;
+          _message = 'Не удалось проверить обновления. Проверь подключение к интернету.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isCheckingUpdate = false);
     }
   }
 
@@ -355,6 +392,31 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
                             style: theme.textTheme.bodySmall,
                           ),
                       ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Card(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.system_update_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
+                    title: const Text('Обновления Mikagami'),
+                    subtitle: const Text('Текущая версия: v${AppVersion.current}'),
+                    trailing: FilledButton.tonal(
+                      onPressed: _isCheckingUpdate
+                          ? null
+                          : _checkForUpdatesManually,
+                      child: _isCheckingUpdate
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Проверить'),
                     ),
                   ),
                 ),

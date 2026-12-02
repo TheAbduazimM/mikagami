@@ -135,6 +135,7 @@ class _SyncNotesAppState extends State<SyncNotesApp> {
                 )
               : NotesHomeScreen(
                   viewModel: _viewModel,
+                  enableAutoUpdateCheck: widget.overrideViewModel == null,
                   onOpenAuthScreen: () =>
                       setState(() => _showAuthScreen = true),
                 ),

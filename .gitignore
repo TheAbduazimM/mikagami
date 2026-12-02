@@ -47,7 +47,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Build releases & local secrets
+# Build releases, signing keys & local secrets
 /releases/
 .env
 build_personal.ps1
+android/key.properties
+*.jks
+*.keystore

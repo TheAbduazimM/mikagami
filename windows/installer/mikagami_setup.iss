@@ -1,7 +1,7 @@
 ; Inno Setup Script — Установщик Mikagami для Windows (x64)
 
 #define MyAppName "Mikagami"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Mikagami"
 #define MyAppExeName "Mikagami.exe"
 
