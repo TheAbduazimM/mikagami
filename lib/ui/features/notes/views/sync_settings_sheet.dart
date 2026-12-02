@@ -325,7 +325,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
                       const SizedBox(height: 8),
                     ],
                   ),
-                ] else ...[
+                ] else if (widget.viewModel.isCloudConfigured) ...[
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
@@ -355,6 +355,30 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
                               },
                               icon: const Icon(Icons.login_rounded),
                               label: const Text('Войти или создать аккаунт'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Автономная локальная сборка',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Все папки и файлы хранятся только на этом устройстве. Облачная синхронизация в публичной сборке отключена.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
