@@ -15,11 +15,13 @@ class RichFormattingBar extends StatelessWidget {
     required this.controller,
     required this.undoController,
     required this.onTextModified,
+    this.onAddImage,
   });
 
   final RichNoteEditingController controller;
   final UndoHistoryController undoController;
   final VoidCallback onTextModified;
+  final VoidCallback? onAddImage;
 
   void _apply(VoidCallback action) {
     action();
@@ -366,6 +368,15 @@ class RichFormattingBar extends StatelessWidget {
                   onPressed: () => _showLinkDialog(context),
                   icon: const Icon(Icons.link_rounded, size: 20),
                 ),
+
+                // Картинка (Галерея / Камера на Android, Файлы / Drag&Drop / Ctrl+V на ПК)
+                if (onAddImage != null)
+                  IconButton(
+                    tooltip: 'Добавить картинку',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onAddImage,
+                    icon: const Icon(Icons.image_outlined, size: 20),
+                  ),
 
                 // Код / Формула (Σ) / Разделитель
                 PopupMenuButton<String>(

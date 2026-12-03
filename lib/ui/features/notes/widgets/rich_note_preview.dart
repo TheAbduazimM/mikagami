@@ -4,19 +4,26 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../data/services/image_storage_service.dart';
+import 'note_image_widgets.dart';
+
 /// Режим чтения Rich Text с кликабельными ссылками, интерактивными чек-листами,
-/// таблицами, блоками кода и скрытыми спойлерами.
+/// картинками, таблицами, блоками кода и скрытыми спойлерами.
 class RichNotePreview extends StatefulWidget {
   const RichNotePreview({
     super.key,
     required this.title,
     required this.content,
     required this.onToggleCheckboxLine,
+    this.imageStorage,
+    this.userId,
   });
 
   final String title;
   final String content;
   final ValueChanged<int> onToggleCheckboxLine;
+  final ImageStorageService? imageStorage;
+  final String? userId;
 
   @override
   State<RichNotePreview> createState() => _RichNotePreviewState();
@@ -108,6 +115,52 @@ class _RichNotePreviewState extends State<RichNotePreview> {
         }
         widgets.add(_buildTableWidget(context, tableRows));
         continue;
+      }
+
+      // Встроенное изображение ![alt](mikagami-img://...) или ![alt](https://...)
+      final imgMatch =
+          RegExp(r'^!\[([^\]]*)\]\(([^)\s]+)\)$').firstMatch(line.trim());
+      if (imgMatch != null) {
+        final rawSrc = imgMatch.group(2)!;
+        if (rawSrc.startsWith(ImageStorageService.schemePrefix) &&
+            widget.imageStorage != null) {
+          final fileName =
+              rawSrc.substring(ImageStorageService.schemePrefix.length);
+          widgets.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: NoteImageTile(
+                  fileName: fileName,
+                  imageStorage: widget.imageStorage!,
+                  userId: widget.userId,
+                  fit: BoxFit.contain,
+                  borderRadius: 14,
+                ),
+              ),
+            ),
+          );
+          i++;
+          continue;
+        } else if (rawSrc.startsWith('http://') ||
+            rawSrc.startsWith('https://')) {
+          widgets.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network(
+                  rawSrc,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          );
+          i++;
+          continue;
+        }
       }
 
       // Разделитель ---

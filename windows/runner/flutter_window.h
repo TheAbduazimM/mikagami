@@ -5,6 +5,7 @@
 #include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
+#include <shellapi.h>
 
 #include <memory>
 
@@ -27,6 +28,8 @@ class FlutterWindow : public Win32Window {
  private:
   void SetupWindowChannel();
   void SetFullScreen(bool enabled);
+  void HandleDropFiles(HDROP hdrop);
+  flutter::EncodableValue ReadClipboardImage();
 
   // The project to run.
   flutter::DartProject project_;

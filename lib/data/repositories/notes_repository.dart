@@ -7,6 +7,7 @@ import '../../domain/models/note.dart';
 import '../../domain/models/note_folder.dart';
 import '../../domain/models/sync_status.dart';
 import '../services/auth_service.dart';
+import '../services/image_storage_service.dart';
 import '../services/local_notes_store.dart';
 import '../services/remote_notes_service.dart';
 
@@ -47,16 +48,19 @@ class NotesRepository {
     required this._localStore,
     required this._authService,
     this._remoteService,
+    ImageStorageService? imageStorage,
     ConnectivityMonitor? connectivityMonitor,
     Uuid? uuid,
     DateTime Function()? clock,
-  })  : _connectivityMonitor = connectivityMonitor ?? DeviceConnectivityMonitor(),
+  })  : _imageStorage = imageStorage ?? ImageStorageService(),
+        _connectivityMonitor = connectivityMonitor ?? DeviceConnectivityMonitor(),
         _uuid = uuid ?? const Uuid(),
         _clock = clock ?? (() => DateTime.now().toUtc());
 
   final LocalNotesStore _localStore;
   final AuthService _authService;
   final RemoteNotesService? _remoteService;
+  final ImageStorageService _imageStorage;
   final ConnectivityMonitor _connectivityMonitor;
   final Uuid _uuid;
   final DateTime Function() _clock;
@@ -82,6 +86,7 @@ class NotesRepository {
   Stream<SyncStatus> get onSyncStatusChanged => _syncStatusController.stream;
 
   AuthService get authService => _authService;
+  ImageStorageService get imageStorage => _imageStorage;
 
   String? get _activeUserId => _authService.currentUser?.id;
 
@@ -427,6 +432,10 @@ class NotesRepository {
         final normalizedNotes = dirtyNotes
             .map((note) => note.copyWith(userId: user.id))
             .toList();
+
+        for (final note in normalizedNotes) {
+          await _imageStorage.syncNoteImages(note.content, userId: user.id);
+        }
 
         await remote.upsertNotes(user.id, normalizedNotes);
 

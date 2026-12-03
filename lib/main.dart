@@ -6,8 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/app_config.dart';
 import 'data/repositories/notes_repository.dart';
 import 'data/services/auth_service.dart';
+import 'data/services/image_storage_service.dart';
 import 'data/services/local_notes_store.dart';
 import 'data/services/remote_notes_service.dart';
+import 'data/services/window_fullscreen_service.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/auth/views/auth_screen.dart';
 import 'ui/features/notes/view_models/notes_view_model.dart';
@@ -15,6 +17,7 @@ import 'ui/features/notes/views/notes_home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  WindowFullscreenService.ensureInitialized();
   SqliteLocalNotesStore.ensureInitializedForDesktop();
 
   final config = await AppConfig.load();
@@ -87,20 +90,24 @@ class _SyncNotesAppState extends State<SyncNotesApp> {
     final localStore = SqliteLocalNotesStore();
     final AuthService authService;
     final RemoteNotesService? remoteService;
+    final ImageStorageService imageStorage;
 
     if (_supabaseReady) {
       final client = Supabase.instance.client;
       authService = SupabaseAuthService(client);
       remoteService = SupabaseNotesService(client);
+      imageStorage = ImageStorageService(supabaseClient: client);
     } else {
       authService = LocalOnlyAuthService();
       remoteService = null;
+      imageStorage = ImageStorageService();
     }
 
     _repository = NotesRepository(
       localStore: localStore,
       authService: authService,
       remoteService: remoteService,
+      imageStorage: imageStorage,
     );
     _viewModel = NotesViewModel(repository: _repository!);
   }

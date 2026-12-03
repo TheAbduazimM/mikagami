@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/repositories/notes_repository.dart';
 import '../../../../data/services/auth_service.dart';
+import '../../../../data/services/image_storage_service.dart';
 import '../../../../domain/models/note.dart';
 import '../../../../domain/models/note_folder.dart';
 import '../../../../domain/models/sync_status.dart';
@@ -118,6 +119,7 @@ class NotesViewModel extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
 
   AuthService get authService => _repository.authService;
+  ImageStorageService get imageStorage => _repository.imageStorage;
   AppUser? get currentUser => _repository.authService.currentUser;
   bool get isCloudConfigured => _repository.authService.isConfigured;
 
