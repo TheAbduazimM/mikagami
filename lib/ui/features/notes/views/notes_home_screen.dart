@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/services/update_service.dart';
+import '../../../../data/services/window_fullscreen_service.dart';
 import '../../../../domain/models/note.dart';
 import '../../../../domain/models/note_folder.dart';
 import '../../../../domain/models/sync_status.dart';
@@ -23,6 +24,14 @@ class _CreateNoteIntent extends Intent {
 
 class _SyncNowIntent extends Intent {
   const _SyncNowIntent();
+}
+
+class _ToggleFullscreenEditorIntent extends Intent {
+  const _ToggleFullscreenEditorIntent();
+}
+
+class _ExitFullscreenEditorIntent extends Intent {
+  const _ExitFullscreenEditorIntent();
 }
 
 class _FocusSearchIntent extends Intent {
@@ -50,6 +59,7 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   final UpdateService _updateService = UpdateService();
   bool _mobileShowingEditor = false;
+  bool _isEditorFullscreen = false;
   bool _updateChecked = false;
 
   @override
@@ -75,8 +85,35 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
     }
   }
 
+  Future<void> _setEditorFullscreen(bool enabled) async {
+    if (enabled && widget.viewModel.selectedNote == null) {
+      if (widget.viewModel.notes.isNotEmpty) {
+        widget.viewModel.selectNote(widget.viewModel.notes.first.id);
+      } else {
+        await widget.viewModel.createNote();
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isEditorFullscreen = enabled;
+      if (enabled) {
+        _mobileShowingEditor = true;
+      }
+    });
+
+    await WindowFullscreenService.setFullScreen(enabled);
+  }
+
+  Future<void> _toggleEditorFullscreen() async {
+    await _setEditorFullscreen(!_isEditorFullscreen);
+  }
+
   @override
   void dispose() {
+    if (_isEditorFullscreen) {
+      unawaited(WindowFullscreenService.setFullScreen(false));
+    }
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -405,7 +442,16 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
             SingleActivator(LogicalKeyboardKey.keyS, control: true):
                 _SyncNowIntent(),
             SingleActivator(LogicalKeyboardKey.keyF, control: true):
-                _FocusSearchIntent(),
+                _ToggleFullscreenEditorIntent(),
+            SingleActivator(LogicalKeyboardKey.f11):
+                _ToggleFullscreenEditorIntent(),
+            SingleActivator(LogicalKeyboardKey.escape):
+                _ExitFullscreenEditorIntent(),
+            SingleActivator(
+              LogicalKeyboardKey.keyF,
+              control: true,
+              shift: true,
+            ): _FocusSearchIntent(),
           },
           child: Actions(
             actions: <Type, Action<Intent>>{
@@ -421,8 +467,27 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
                   return null;
                 },
               ),
+              _ToggleFullscreenEditorIntent:
+                  CallbackAction<_ToggleFullscreenEditorIntent>(
+                onInvoke: (_) {
+                  unawaited(_toggleEditorFullscreen());
+                  return null;
+                },
+              ),
+              _ExitFullscreenEditorIntent:
+                  CallbackAction<_ExitFullscreenEditorIntent>(
+                onInvoke: (_) {
+                  if (_isEditorFullscreen) {
+                    unawaited(_setEditorFullscreen(false));
+                  }
+                  return null;
+                },
+              ),
               _FocusSearchIntent: CallbackAction<_FocusSearchIntent>(
                 onInvoke: (_) {
+                  if (_isEditorFullscreen) {
+                    unawaited(_setEditorFullscreen(false));
+                  }
                   _searchFocusNode.requestFocus();
                   return null;
                 },
@@ -455,6 +520,38 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
   Widget _buildWideLayout({required bool isThreePane}) {
     final vm = widget.viewModel;
     final selectedNote = vm.selectedNote;
+
+    // Полноэкранный редактор на Windows (Ctrl+F): скрывает боковые панели и раскрывает полное меню Rich Text
+    if (_isEditorFullscreen) {
+      return Scaffold(
+        body: SafeArea(
+          child: NoteEditorPane(
+            note: selectedNote,
+            folder: vm.findFolderById(selectedNote?.folderId),
+            hasUnsavedDraft: vm.hasUnsavedDraft,
+            isFullscreen: true,
+            showFormattingBarByDefault: true,
+            onToggleFullscreen: () => unawaited(_toggleEditorFullscreen()),
+            onChanged: (note, title, content) {
+              vm.scheduleSave(note: note, title: title, content: content);
+            },
+            onFlushSave: (note, title, content) async {
+              await vm.saveImmediately(
+                note: note,
+                title: title,
+                content: content,
+              );
+            },
+            onMoveToFolder: (note) => unawaited(_showMoveToFolderDialog(note)),
+            onDuplicate: (note) =>
+                unawaited(_handleDuplicateNote(note, isWide: true)),
+            onTogglePin: (note) => unawaited(vm.togglePin(note)),
+            onDelete: (note) =>
+                unawaited(_handleDeleteNote(note, isWide: true)),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       key: _scaffoldKey,
@@ -524,6 +621,8 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
                 note: selectedNote,
                 folder: vm.findFolderById(selectedNote?.folderId),
                 hasUnsavedDraft: vm.hasUnsavedDraft,
+                isFullscreen: false,
+                onToggleFullscreen: () => unawaited(_toggleEditorFullscreen()),
                 onChanged: (note, title, content) {
                   vm.scheduleSave(note: note, title: title, content: content);
                 },
@@ -568,6 +667,7 @@ class _NotesHomeScreenState extends State<NotesHomeScreen> {
               folder: vm.findFolderById(selected.folderId),
               hasUnsavedDraft: vm.hasUnsavedDraft,
               showBackButton: true,
+              showFormattingBarByDefault: true,
               onBack: () => setState(() => _mobileShowingEditor = false),
               onChanged: (note, title, content) {
                 vm.scheduleSave(note: note, title: title, content: content);
